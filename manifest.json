@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Mandarin Capture",
+  "version": "0.1.0",
+  "description": "Inspect selected Mandarin text and its source on Instagram.",
+  "permissions": ["storage"],
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["content.js"]
+    }
+  ]
+}
