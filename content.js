@@ -44,7 +44,7 @@
     card = null;
   }
 
-  async function show({ selected_text, snippet }, rect) {
+  async function show({ selected_text, snippet, source_url }, rect) {
     const host = document.createElement('div');
     card = host;
     host.style.cssText = 'all:initial;position:fixed!important;z-index:2147483647!important';
@@ -59,6 +59,12 @@
       strong { font-size:20px; margin-right:9px }
       span { color:#63736d }
       div { margin-top:4px }
+      button { margin-top:8px; padding:4px 9px; font:13px system-ui; cursor:pointer;
+        border:1px solid #d3e1dc; border-radius:8px; background:white; color:#096554 }
+      button:hover, button:disabled { background:#edf6f2 }
+      button[aria-pressed="true"]:enabled:hover {
+        background:#fff4ef; color:#92412b; border-color:#efc6b8 }
+      button:disabled { cursor:default }
     `;
     const panel = document.createElement('section');
     panel.setAttribute('role', 'status');
@@ -87,7 +93,43 @@
         chunk.textContent = result.chunk;
         pinyin.textContent = result.pinyin;
         meaning.textContent = result.context_meaning;
-        panel.replaceChildren(chunk, pinyin, meaning);
+        const button = document.createElement('button');
+        button.type = 'button';
+        const word = result.chunk;
+        const state = await chrome.runtime.sendMessage({ type: 'checkWord', word, source_url });
+        if (card !== host) return;
+        let saved = Boolean(state.saved);
+        function renderButton() {
+          button.disabled = false;
+          button.setAttribute('aria-pressed', String(saved));
+          button.title = saved ? 'Remove bookmark' : 'Save bookmark';
+          button.textContent = saved ? 'Saved ✓' : 'Bookmark';
+        }
+        renderButton();
+        button.onclick = async event => {
+          event.stopPropagation();
+          if (card !== host || button.disabled || event.detail > 1) return;
+          button.disabled = true;
+          button.textContent = saved ? 'Removing…' : 'Saving…';
+          try {
+            const response = await chrome.runtime.sendMessage(saved ? {
+              type: 'removeWord', word, source_url
+            } : {
+              type: 'saveWord', word, pinyin: result.pinyin,
+              context_meaning: result.context_meaning, snippet, source_url
+            });
+            if (card !== host) return;
+            if (typeof response?.saved !== "boolean") throw new Error();
+            saved = response.saved;
+            renderButton();
+          } catch {
+            if (card !== host) return;
+            button.disabled = false;
+            button.textContent = saved ? 'Remove failed · Retry' : 'Save failed · Retry';
+          }
+          if (card === host) position();
+        };
+        panel.replaceChildren(chunk, pinyin, meaning, button);
       }
     } catch {
       if (card !== host) return;

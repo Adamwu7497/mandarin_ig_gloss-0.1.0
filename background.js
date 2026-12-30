@@ -63,8 +63,40 @@ async function gloss({ selected_text, snippet }) {
   return result;
 }
 
+async function bookmarks(message) {
+  if (message.type === 'clearWords') {
+    await chrome.storage.local.set({ saved_words: [] });
+    return { cleared: true };
+  }
+  const { saved_words } = await chrome.storage.local.get({ saved_words: [] });
+  const { word, pinyin, context_meaning, snippet, source_url } = message;
+  const matches = item => item.word === word && item.source_url === source_url;
+  const saved = saved_words.some(matches);
+  if (message.type === 'removeWord') {
+    if (saved) await chrome.storage.local.set({ saved_words: saved_words.filter(item => !matches(item)) });
+    return { saved: false };
+  }
+  if (saved || message.type === 'checkWord') return { saved };
+  saved_words.push({
+    word, pinyin, context_meaning, snippet, source_url, saved_at: new Date().toISOString()
+  });
+  await chrome.storage.local.set({ saved_words });
+  return { saved: true };
+}
+
+// Serialize read-modify-write operations across Instagram tabs and the popup.
+let pending = Promise.resolve();
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
-  if (message?.type !== 'gloss' || sender.origin !== 'https://www.instagram.com') return;
-  gloss(message).then(reply, () => reply({ error: 'Couldn’t load gloss. Try again.' }));
+  if (message?.type === 'clearWords') {
+    if (sender.url !== chrome.runtime.getURL('popup.html')) return;
+  } else if (sender.origin !== 'https://www.instagram.com') return;
+
+  if (message.type === 'gloss') {
+    gloss(message).then(reply, () => reply({ error: 'Couldn’t load gloss. Try again.' }));
+  } else if (['checkWord', 'saveWord', 'removeWord', 'clearWords'].includes(message.type)) {
+    const task = pending.then(() => bookmarks(message));
+    pending = task.then(() => {}, () => {});
+    task.then(reply, () => reply({ error: 'Couldn’t access saved words.' }));
+  } else return;
   return true;
 });

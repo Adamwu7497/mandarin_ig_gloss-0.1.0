@@ -10,6 +10,9 @@
     border:1px solid #cad7d0; border-radius:8px }
   button { background:#096554; color:white; cursor:pointer }
   output { display:block; margin-top:8px }
+  section { margin-top:16px; padding-top:14px; border-top:1px solid #dae4df }
+  #clear { background:white; color:#854235 }
+  button:disabled { opacity:.45; cursor:default }
 </style>
 <h1>Mandarin Capture</h1>
 <form>
@@ -19,5 +22,10 @@
   <button>Save</button>
   <output role="status"></output>
 </form>
+<section>
+  <strong id="count" aria-live="polite">Saved words</strong>
+  <button id="export" disabled>Export CSV</button>
+  <button id="clear" disabled>Clear Saved Words</button>
+</section>
 <script src="popup.js"></script>
 </html>
