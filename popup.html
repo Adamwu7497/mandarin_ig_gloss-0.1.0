@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Mandarin Capture</title>
+<style>
+  body { width:270px; margin:18px; font:14px system-ui; color:#182722 }
+  h1 { font-size:17px }
+  label, input, button { display:block; margin-top:10px }
+  input, button { font:inherit; width:100%; box-sizing:border-box; padding:9px;
+    border:1px solid #cad7d0; border-radius:8px }
+  button { background:#096554; color:white; cursor:pointer }
+  output { display:block; margin-top:8px }
+</style>
+<h1>Mandarin Capture</h1>
+<form>
+  <label>Model<input id="model" value="gemini-3.5-flash-lite" required
+    pattern="(gemini|gpt)-.+" title="Use a gemini- or gpt- model name" spellcheck="false"></label>
+  <label><span>Gemini API key</span><input id="key" type="password" autocomplete="off"></label>
+  <button>Save</button>
+  <output role="status"></output>
+</form>
+<script src="popup.js"></script>
+</html>

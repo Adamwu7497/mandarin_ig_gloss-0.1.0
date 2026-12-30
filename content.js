@@ -44,44 +44,56 @@
     card = null;
   }
 
-  function show(data, rect) {
-    card = document.createElement('div');
-    card.style.cssText = 'all:initial;position:fixed!important;z-index:2147483647!important';
-    const shadow = card.attachShadow({ mode: 'closed' });
+  async function show({ selected_text, snippet }, rect) {
+    const host = document.createElement('div');
+    card = host;
+    host.style.cssText = 'all:initial;position:fixed!important;z-index:2147483647!important';
+    const shadow = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = `
-      section { box-sizing:border-box; width:min(330px, 100vw - 24px);
-        max-height:calc(100vh - 24px); overflow:auto; padding:16px;
+      section { box-sizing:border-box; max-width:min(480px, 100vw - 24px);
+        max-height:calc(100vh - 24px); overflow:auto; padding:12px 16px;
         background:white; color:#182722; border:1px solid #dfe6e3; border-radius:14px;
-        box-shadow:0 6px 25px #10282024; font:15px/1.55 system-ui,sans-serif;
-        overflow-wrap:anywhere; white-space:pre-wrap }
-      small { display:block; color:#596961; font:12px/1.6 ui-monospace,monospace }
-      small:not(:first-child) { margin-top:12px }
-      strong { font-size:20px }
-      a { color:#096554; font-size:13px; text-underline-offset:3px }
+        box-shadow:0 6px 25px #10282024; font:15px/1.5 system-ui,sans-serif;
+        overflow-wrap:anywhere }
+      strong { font-size:20px; margin-right:9px }
+      span { color:#63736d }
+      div { margin-top:4px }
     `;
     const panel = document.createElement('section');
-    for (const [key, value] of Object.entries(data)) {
-      const label = document.createElement('small');
-      label.textContent = key;
-      const field = document.createElement(
-        key === 'source_url' ? 'a' : key === 'selected_text' ? 'strong' : 'div'
-      );
-      field.textContent = value;
-      if (key === 'source_url') {
-        field.href = value;
-        field.target = '_blank';
-        field.rel = 'noopener noreferrer';
-      }
-      panel.append(label, field);
-    }
+    panel.setAttribute('role', 'status');
+    panel.textContent = '...';
     shadow.append(style, panel);
-    document.body.append(card);
-    const { width, height } = panel.getBoundingClientRect();
-    const top = rect.bottom + 10 + height <= innerHeight - 12
-      ? rect.bottom + 10 : rect.top - height - 10;
-    card.style.left = Math.max(12, Math.min(rect.left, innerWidth - width - 12)) + 'px';
-    card.style.top = Math.max(12, top) + 'px';
+    document.body.append(host);
+
+    function position() {
+      host.style.left = '0px';
+      const { width, height } = panel.getBoundingClientRect();
+      const top = rect.bottom + 10 + height <= innerHeight - 12
+        ? rect.bottom + 10 : rect.top - height - 10;
+      host.style.left = Math.max(12, Math.min(rect.left, innerWidth - width - 12)) + 'px';
+      host.style.top = Math.max(12, top) + 'px';
+    }
+    position();
+    try {
+      const result = await chrome.runtime.sendMessage({ type: 'gloss', selected_text, snippet });
+      if (card !== host) return;
+      if (result.error) {
+        panel.textContent = result.error;
+      } else {
+        const chunk = document.createElement('strong');
+        const pinyin = document.createElement('span');
+        const meaning = document.createElement('div');
+        chunk.textContent = result.chunk;
+        pinyin.textContent = result.pinyin;
+        meaning.textContent = result.context_meaning;
+        panel.replaceChildren(chunk, pinyin, meaning);
+      }
+    } catch {
+      if (card !== host) return;
+      panel.textContent = 'Extension unavailable. Refresh Instagram.';
+    }
+    position();
   }
 
   document.addEventListener('pointerdown', event => {
